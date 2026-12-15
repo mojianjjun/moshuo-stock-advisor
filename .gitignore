@@ -10,3 +10,7 @@ valuation.json
 *.pyc
 __pycache__/
 *.skill
+
+# 取数中转主机（含内网地址），不入库
+.fetch_via
+data/.em_cooldown

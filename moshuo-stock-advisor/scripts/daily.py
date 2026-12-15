@@ -31,6 +31,7 @@ def main():
     ap.add_argument("--dir", default=".", help="工作目录（含 portfolio.json 等）")
     ap.add_argument("--secid", default=None, help="默认读 portfolio.json 的 stock.secid")
     ap.add_argument("--peers", default="0.002594,1.601127,1.600104")
+    ap.add_argument("--via", help="经该主机（user@host，ssh 免密）代取东方财富数据；不填则读 <dir>/.fetch_via")
     ap.add_argument("--allow-intraday", action="store_true", help="盘中运行时仍使用当日未走完的 K 线（不建议）")
     ap.add_argument("--skip-review", action="store_true", help="只取数与算分，不回填成交")
     ap.add_argument("--max-age-min", type=int, default=30, help="当日数据文件在此分钟数内直接复用，不重复请求（0 = 总是重新取数）")
@@ -57,7 +58,7 @@ def main():
     if fresh:
         notes.append(f"复用 {a.max_age_min} 分钟内已取的数据，不重复请求（东方财富对短时多次请求会封 IP）")
     else:
-        rc, out, err = run("fetch_data.py", today, "--secid", secid, "--peers", a.peers, "--dir", d)
+        rc, out, err = run("fetch_data.py", today, "--secid", secid, "--peers", a.peers, "--dir", d, *(["--via", a.via] if a.via else []))
         if rc not in (0, 1):
             sys.exit(f"取数失败：{err[-400:]}")
     data = json.load(open(path, encoding="utf-8"))
@@ -66,7 +67,7 @@ def main():
         if a.allow_intraday:
             notes.append("盘中运行：最后一根是当日未走完的 K 线，均线与量比不可靠")
         else:
-            rc, out, err = run("fetch_data.py", today, "--secid", secid, "--peers", a.peers, "--dir", d, "--drop-last")
+            rc, out, err = run("fetch_data.py", today, "--secid", secid, "--peers", a.peers, "--dir", d, "--drop-last", *(["--via", a.via] if a.via else []))
             data = json.load(open(path, encoding="utf-8"))
             data["dropped_last"] = True
             json.dump(data, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
