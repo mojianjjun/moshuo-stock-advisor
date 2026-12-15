@@ -229,7 +229,7 @@ def main():
     ap.add_argument("--state", default="portfolio.json")
     ap.add_argument("--pred", default="predictions.csv")
     # init
-    ap.add_argument("--rule-version", default="v2")
+    ap.add_argument("--rule-version", default="v3")
     ap.add_argument("--name", default=""); ap.add_argument("--code", default=""); ap.add_argument("--secid", default="")
     ap.add_argument("--long-shares", type=int, default=0); ap.add_argument("--short-shares", type=int, default=0)
     ap.add_argument("--cost", type=float, default=0.0, help="真实成本，仅用于展示")

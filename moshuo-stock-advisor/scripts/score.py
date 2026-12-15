@@ -112,7 +112,8 @@ def long_capital(data):
     disc = bool(prem) and sum(prem) / len(prem) <= -3
     if disc:
         s -= 1
-    return clamp(s), f"融资余额 {len(mg)} 日 {chg:+.2f}%（{mg[0]['date']} {mg[0]['rzye']/1e8:.2f} 亿）；主力近 5 日 {f5/1e8:+.2f} 亿；大宗 {len(bt)} 笔" + ("，折价 ≤3% -1" if disc else "")
+    f_txt = f"主力近 {min(5, len(ff))} 日 {f5/1e8:+.2f} 亿" + ("（接口只返回当日，无多日历史）" if len(ff) < 5 else "")
+    return clamp(s), f"融资余额 {len(mg)} 日 {chg:+.2f}%（{mg[0]['date']} {mg[0]['rzye']/1e8:.2f} 亿）；{f_txt}；大宗 {len(bt)} 笔" + ("，折价 ≤3% -1" if disc else "")
 
 
 # ---------------- 短线 ----------------

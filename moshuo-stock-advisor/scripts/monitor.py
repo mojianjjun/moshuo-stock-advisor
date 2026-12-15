@@ -68,6 +68,13 @@ def log(path, msg):
         pass
 
 
+def parse_quote_fields(f):
+    """腾讯报价按 ~ 分隔：3 现价 4 昨收 5 开 33 高 34 低 30 时间戳（YYYYMMDDHHMMSS，14 位）。"""
+    ts = f[30]
+    return {"price": float(f[3]), "prev_close": float(f[4]), "open": float(f[5]), "high": float(f[33]), "low": float(f[34]),
+            "asof": f"{ts[:4]}-{ts[4:6]}-{ts[6:8]} {ts[8:10]}:{ts[10:12]}:{ts[12:14]}", "asof_date": f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}"}
+
+
 def tx_quote(secid):
     sym = ("sh" if secid.startswith("1.") else "sz") + secid.split(".")[1]
     req = urllib.request.Request(f"https://qt.gtimg.cn/q={sym}", headers={"User-Agent": "Mozilla/5.0"})
@@ -75,8 +82,7 @@ def tx_quote(secid):
     f = raw.split("~")
     if len(f) < 45:
         raise RuntimeError("腾讯报价格式异常")
-    return {"price": float(f[3]), "prev_close": float(f[4]), "open": float(f[5]), "high": float(f[33]), "low": float(f[34]),
-            "asof": f"20{f[30][:6]} {f[30][6:8]}:{f[30][8:10]}:{f[30][10:12]}" if len(f[30]) >= 12 else f[30], "asof_date": "20" + f[30][:6]}
+    return parse_quote_fields(f)
 
 
 def resolve_org(code, cache_path):
@@ -193,7 +199,7 @@ def main():
             # ---- 价格 ----
             if is_trading_time(t):
                 q = tx_quote(secid)
-                if q["asof_date"] == today.replace("-", ""):
+                if q["asof_date"] == today:
                     pct = (q["price"] / q["prev_close"] - 1) * 100
                     p1, p2 = float(P["alert"]["price_pct"]), float(P["alert"]["price_pct_major"])
                     for lvl, th in (("3%", p1), ("5%", p2)):

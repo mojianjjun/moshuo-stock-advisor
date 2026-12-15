@@ -93,6 +93,14 @@ def main():
         ts, _ = score.short_technical(daily)
         check("连阳 ≥3 日且收在 MA5 上：技术面被连阳扣分", ts is not None and ts <= 0, f"got {ts}")
 
+        # 监控：腾讯报价时间戳解析（14 位 YYYYMMDDHHMMSS），日期必须能和今天比较
+        import monitor
+        f = [""] * 45
+        f[3], f[4], f[5], f[30], f[33], f[34] = "6.55", "6.76", "6.78", "20261215142848", "6.82", "6.51"
+        q = monitor.parse_quote_fields(f)
+        check("腾讯报价时间戳解析：日期与时间正确", q["asof_date"] == "2026-12-15" and q["asof"] == "2026-12-15 14:28:48" and q["price"] == 6.55, str(q))
+        check("公告分级：业绩预告重大、独董制度静默、回购进展重大",
+              monitor.classify("2026年年度业绩预告")[0] == "重大" and monitor.classify("独立董事工作制度")[0] == "静默" and monitor.classify("关于回购公司股份的进展公告")[0] == "重大")
         # 盘中保护：daily.py 的逻辑等价复现（不联网）——用 fetch 的 --drop-last 需要联网，这里只验证函数行为
         k = [{"date": "2026-12-14", "close": 1}, {"date": "2026-12-15", "close": 2}]
         check("丢掉当日 K 线后最后一根是上一交易日", k[:-1][-1]["date"] == "2026-12-14")
