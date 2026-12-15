@@ -121,10 +121,14 @@ def short_technical(daily):
 
 
 def short_capital(data):
-    """资金面 20% 的基础分：主力当日方向与连续性 + 融资净买入 5 日。"""
+    """资金面 20% 的基础分：主力当日方向与连续性 + 融资净买入 5 日。主力资金缺失时只用融资，并说明。"""
     ff, mg = data.get("fflow") or [], data.get("margin") or []
-    if not ff or not mg:
-        return None, "主力资金或融资融券数据缺失"
+    r5 = mg[0].get("rzjme5d") if mg else None
+    mpart = (0.5 if r5 > 0 else -0.5) if r5 is not None else 0.0
+    if not ff:
+        if r5 is None:
+            return None, "主力资金与融资融券数据均缺失"
+        return mpart, f"主力资金缺失（东财封禁或未出），仅按融资：融资净买入 5 日 {r5/1e8:+.2f} 亿 → {mpart:+.1f}"
     s = 0.5 if ff[0]["main"] > 0 else -0.5
     n = 0
     for x in ff:
@@ -134,10 +138,7 @@ def short_capital(data):
             break
     if n >= 3:
         s += 0.5 if ff[0]["main"] > 0 else -0.5
-    r5 = mg[0].get("rzjme5d")
-    if r5 is not None:
-        s += 0.5 if r5 > 0 else -0.5
-    return clamp(s), f"主力当日 {ff[0]['main']/1e8:+.2f} 亿（同向 {n} 日）；融资净买入 5 日 {(r5 or 0)/1e8:+.2f} 亿"
+    return clamp(s + mpart), f"主力当日 {ff[0]['main']/1e8:+.2f} 亿（同向 {n} 日）；融资净买入 5 日 {(r5 or 0)/1e8:+.2f} 亿"
 
 
 def short_market(data):

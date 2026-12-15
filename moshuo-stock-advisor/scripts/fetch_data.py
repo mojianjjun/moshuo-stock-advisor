@@ -29,9 +29,42 @@ SECID = "0.000625"
 KLINE_FIELDS = "fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61"
 
 
+STATE = {"blocked": False, "cooldown_file": None, "since": 0.0}
+COOLDOWN_SEC = 2 * 3600
+
+
+def in_cooldown():
+    """冷却文件记录的解封时间未到 → True。"""
+    try:
+        with open(STATE["cooldown_file"]) as fp:
+            return time.time() < float(fp.read().strip() or 0)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def mark_blocked():
+    """东方财富 push2 主机对 IP 的封禁表现为：连接建立后立刻被断开、无任何响应。
+    这不是偶发限流，重试只会加重，所以只记一次、写冷却时间，本次运行不再访问该主机。"""
+    if STATE["blocked"]:
+        return
+    STATE["blocked"] = True
+    print("[WARN] 东方财富 push2 主机疑似封禁本机 IP（建连后秒断、无响应）：本次不再访问，已启用 "
+          f"{COOLDOWN_SEC // 60} 分钟冷却，K 线/快照/大盘改用腾讯，主力资金记缺失。", file=sys.stderr)
+    if STATE["cooldown_file"]:
+        try:
+            with open(STATE["cooldown_file"], "w") as fp:
+                fp.write(str(time.time() + COOLDOWN_SEC))
+        except OSError:
+            pass
+
+
 def get(url, tries=3):
     last = None
+    is_push2 = "push2" in url.split("/")[2]
     for i in range(tries):
+        if is_push2 and STATE["blocked"]:
+            return None
+        t0 = time.time()
         try:
             req = urllib.request.Request(url, headers=UA)
             with urllib.request.urlopen(req, timeout=15) as r:
@@ -41,9 +74,16 @@ def get(url, tries=3):
                 last = "empty body"
         except Exception as e:  # noqa
             last = repr(e)
+            if is_push2 and time.time() - t0 < 0.5:
+                mark_blocked()
+                return None
         time.sleep(3 + random.random() * 2)
     print(f"[WARN] 给定接口重试 {tries} 次仍失败：{last} :: {url[:90]}", file=sys.stderr)
     return None
+
+
+def is_push4_push2(url):
+    return "push2" in url.split("/")[2]
 
 
 def kline(klt, lmt):
@@ -150,10 +190,17 @@ def main():
     global SECID
     SECID = secid
     problems = []
+    STATE["cooldown_file"] = os.path.join(workdir, "data", ".em_cooldown")
+    em_push2 = a.source != "tencent"          # 盘口/日K/周K/主力资金所在主机
+    if a.source == "auto" and in_cooldown():
+        em_push2 = False
+        out["em_cooldown"] = True
+        print("[INFO] 东方财富 push2 处于冷却期，直接使用腾讯行情；主力资金记缺失。", file=sys.stderr)
+    em_dc = a.source != "tencent"             # 融资融券/大宗所在的 datacenter 主机（封禁时通常仍可用）
 
     out = {"date": day, "fetched_at": datetime.now().isoformat(timespec="seconds")}
 
-    s = None if a.source == "tencent" else get(f"{P}/stock/get?secid={secid}&fields=f43,f44,f45,f46,f47,f48,f57,f58,f60,f116,f117,f162,f167,f168,f169,f170,f171,f86")
+    s = get(f"{P}/stock/get?secid={secid}&fields=f43,f44,f45,f46,f47,f48,f57,f58,f60,f116,f117,f162,f167,f168,f169,f170,f171,f86") if em_push2 else None
     d = (s or {}).get("data")
     if d:
         out["snapshot"] = {"name": d.get("f58"), "price": d["f43"] / 100, "high": d["f44"] / 100, "low": d["f45"] / 100,
@@ -173,7 +220,7 @@ def main():
         else:
             problems.append("盘口快照")
 
-    dk = kline(101, 60) if a.source != "tencent" else []
+    dk = kline(101, 60) if em_push2 else []
     if not dk and a.source != "eastmoney":
         dk = tx_kline(secid, "day", 60)
         if dk:
@@ -199,7 +246,7 @@ def main():
     else:
         problems.append("日K")
 
-    wk = kline(102, 120) if a.source != "tencent" else []
+    wk = kline(102, 120) if em_push2 else []
     if not wk and a.source != "eastmoney":
         wk = tx_kline(secid, "week", 120)
         if wk:
@@ -224,14 +271,14 @@ def main():
     else:
         problems.append("周K")
 
-    f = None if a.source == "tencent" else get(f"{P}/stock/fflow/kline/get?lmt=10&klt=101&secid={secid}&fields1=f1,f2,f3,f7&fields2=f51,f52,f53,f54,f55,f56&{UT}")
+    f = get(f"{P}/stock/fflow/kline/get?lmt=10&klt=101&secid={secid}&fields1=f1,f2,f3,f7&fields2=f51,f52,f53,f54,f55,f56&{UT}") if em_push2 else None
     fl = ((f or {}).get("data") or {}).get("klines") or []
     out["fflow"] = [{"date": x.split(",")[0], "main": float(x.split(",")[1]), "xl": float(x.split(",")[2]),
                      "l": float(x.split(",")[3]), "m": float(x.split(",")[4]), "s": float(x.split(",")[5])} for x in fl]
     if not fl:
         problems.append("主力资金")
 
-    m = None if a.source == "tencent" else get(f"{DC}?reportName=RPTA_WEB_RZRQ_GGMX&columns=ALL&source=WEB&sortColumns=DATE&sortTypes=-1&pageSize=10&pageNumber=1&filter=(scode%3D%22{code}%22)")
+    m = get(f"{DC}?reportName=RPTA_WEB_RZRQ_GGMX&columns=ALL&source=WEB&sortColumns=DATE&sortTypes=-1&pageSize=10&pageNumber=1&filter=(scode%3D%22{code}%22)") if em_dc else None
     mr = ((m or {}).get("result") or {}).get("data") or []
     out["margin"] = [{"date": (x.get("DATE") or "")[:10], "rzye": x.get("RZYE"), "rzjme": x.get("RZJME"),
                       "rzjme5d": x.get("RZJME5D"), "rqyl": x.get("RQYL")} for x in mr]
@@ -239,13 +286,13 @@ def main():
         problems.append("融资融券")
 
     since = (date.fromisoformat(day) - timedelta(days=10)).isoformat()
-    b = get(f"{DC}?reportName=RPT_DATA_BLOCKTRADE&columns=ALL&source=WEB&sortColumns=TRADE_DATE&sortTypes=-1&pageSize=10&pageNumber=1&filter=(SECURITY_CODE%3D%22{code}%22)(TRADE_DATE%3E%3D%27{since}%27)")
+    b = get(f"{DC}?reportName=RPT_DATA_BLOCKTRADE&columns=ALL&source=WEB&sortColumns=TRADE_DATE&sortTypes=-1&pageSize=10&pageNumber=1&filter=(SECURITY_CODE%3D%22{code}%22)(TRADE_DATE%3E%3D%27{since}%27)") if em_dc else None
     br = ((b or {}).get("result") or {}).get("data")
     out["blocktrade"] = [{"date": (x.get("TRADE_DATE") or "")[:10], "price": x.get("PRICE"), "vol": x.get("VOLUME"),
                           "amount": x.get("AMOUNT"), "premium": x.get("PREMIUM_RATIO")} for x in (br or [])]
     out["blocktrade_empty"] = br is None and (b or {}).get("code") == 9201
 
-    u = None if a.source == "tencent" else get(f"{P}/ulist.np/get?fltt=2&secids=1.000001,0.399001,0.399006,{secid},{peers}&fields=f12,f14,f2,f3")
+    u = get(f"{P}/ulist.np/get?fltt=2&secids=1.000001,0.399001,0.399006,{secid},{peers}&fields=f12,f14,f2,f3") if em_push2 else None
     ud = ((u or {}).get("data") or {}).get("diff") or []
     out["market"] = [{"code": x.get("f12"), "name": x.get("f14"), "price": x.get("f2"), "pct": x.get("f3")} for x in ud]
     if not ud:
