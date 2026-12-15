@@ -1,6 +1,12 @@
-# 东方财富公开接口
+# 行情接口：东方财富（主）与腾讯（备用）
 
-全部为免登录公开接口，2026-12-15 实测可用；`scripts/fetch_data.py` 已封装，通常不需要手工调用。字段含义与失败形态在此备查。
+全部为免登录公开接口，2026-12-15 实测可用；`scripts/fetch_data.py` 已封装（`--source auto|eastmoney|tencent`），通常不需要手工调用。字段含义与失败形态在此备查。
+
+## 数据源切换
+
+`auto` 模式下东方财富失败的项自动改用腾讯：盘口快照、日K、周K、大盘与同业四项可顶替；**主力资金、融资融券、大宗只有东方财富**，失败即记入 `problems`。输出 JSON 用 `snapshot_source / daily_source / weekly_source` 标明实际来源。
+
+2026-12-15 实测：连续十几次请求后，东方财富 `push2`/`push2his` 对本机两条出口同时返回空回复（建连成功、无响应，`http 000`），持续超过 30 分钟；腾讯线路不受影响，且逐日 K 线与东方财富完全一致。所以每次运行只调一遍，不要在短时间内反复取数。
 
 ## 调用纪律
 
@@ -24,6 +30,15 @@
 | 融资融券 | `{DC}?reportName=RPTA_WEB_RZRQ_GGMX&columns=ALL&source=WEB&sortColumns=DATE&sortTypes=-1&pageSize=10&pageNumber=1&filter=(scode%3D%22{代码}%22)` | RZYE 融资余额 RZJME 融资净买入 RZJME5D RQYL 融券余量 |
 | 大宗交易 | `{DC}?reportName=RPT_DATA_BLOCKTRADE&columns=ALL&source=WEB&sortColumns=TRADE_DATE&sortTypes=-1&pageSize=10&pageNumber=1&filter=(SECURITY_CODE%3D%22{代码}%22)(TRADE_DATE%3E%3D%27{起始日}%27)` | PRICE VOLUME AMOUNT PREMIUM_RATIO；返回 `code=9201` 表示区间内无大宗 |
 | 大盘与同业 | `{P}/ulist.np/get?fltt=2&secids=1.000001,0.399001,0.399006,{secid},{同业}&fields=f12,f14,f2,f3` | f12 代码 f14 名称 f2 价 f3 涨跌幅% |
+
+## 腾讯备用线路
+
+| 用途 | URL | 字段 |
+|---|---|---|
+| 日K / 周K（前复权） | `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=<sz000625>,day或week,,,<根数>,qfq` | `data.<代码>.qfqday` 每根：日期,开,收,高,低,量(手)。涨跌幅与振幅需自行按前收计算 |
+| 批量快照 | `https://qt.gtimg.cn/q=sz000625,sh000001,...`（GBK） | 按 `~` 分隔的位置：3 现价 4 昨收 5 开 6 量(手) 30 时间 32 涨跌幅% 33 高 34 低 38 换手% 44 流通市值(亿) 45 总市值(亿) 46 PB 52 PE(动) |
+
+腾讯快照取的是实时值：开盘前等于上一交易日收盘；盘中则是当日实时，不能当「昨日收盘」用。
 
 ## 时点注意
 

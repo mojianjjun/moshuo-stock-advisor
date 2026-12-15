@@ -43,7 +43,7 @@ def sections(path):
     title = m.group(1).strip() if m else os.path.basename(path)
     head = text[: m.start()] if m else ""
     lead = text[m.end(): next((x.start() for x in re.finditer(r"^## ", text, re.M)), len(text))].strip() if m else ""
-    parts = re.split(r"(?m)^## ", text)[1:] if m else [text]
+    parts = re.split(r"(?m)^## ", text)[1:] if m else [re.sub(r"(?m)^## ", "", text)]
     return title, (head + "\n" + lead).strip(), ["## " + p.strip() for p in parts]
 
 
