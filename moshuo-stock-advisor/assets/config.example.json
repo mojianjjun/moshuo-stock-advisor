@@ -1,0 +1,5 @@
+{
+  "feishu_hook": "https://open.feishu.cn/open-apis/bot/v2/hook/<你的飞书机器人webhook>",
+  "ding_token": "<钉钉机器人access_token>",
+  "ding_secret": "SEC<钉钉加签密钥>"
+}

@@ -1,0 +1,12 @@
+# 凭据与真实持仓，永不入库
+private/
+**/config.json
+!moshuo-stock-advisor/assets/config.example.json
+# 运行产物
+data/
+portfolio.json
+predictions.csv
+valuation.json
+*.pyc
+__pycache__/
+*.skill
