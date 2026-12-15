@@ -88,7 +88,7 @@ def main():
     if notes:
         data["_notes"] = notes
         json.dump(data, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    rc, out, err = run("score.py", path, "--valuation", os.path.join(d, "valuation.json"), "--out", os.path.join(d, "worksheet.md"))
+    rc, out, err = run("score.py", path, "--valuation", os.path.join(d, "valuation.json"), "--params", os.path.join(d, "params.json"), "--out", os.path.join(d, "worksheet.md"))
     if rc != 0:
         sys.exit(f"算分失败：{err[-400:]}")
     print("\n".join(notes))

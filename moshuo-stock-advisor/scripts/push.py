@@ -37,6 +37,28 @@ def post(url, body):
         return r.read().decode("utf-8")
 
 
+def send_text(c, title, text, only=None):
+    """发送一条短文本到飞书（text）与钉钉（markdown），供 monitor.py 等复用。返回 [(渠道, 成功, 响应或错误)]。"""
+    out = []
+    if only in (None, "feishu"):
+        try:
+            r = post(c["feishu_hook"], {"msg_type": "text", "content": {"text": f"【{title}】\n{text}"}})
+            out.append(("feishu", '"code":0' in r, r))
+        except Exception as e:  # noqa
+            out.append(("feishu", False, repr(e)))
+    if only in (None, "dingtalk"):
+        ts = str(round(time.time() * 1000))
+        raw = hmac.new(c["ding_secret"].encode(), f"{ts}\n{c['ding_secret']}".encode(), hashlib.sha256).digest()
+        sign = urllib.parse.quote_plus(base64.b64encode(raw).decode())
+        url = f"https://oapi.dingtalk.com/robot/send?access_token={c['ding_token']}&timestamp={ts}&sign={sign}"
+        try:
+            r = post(url, {"msgtype": "markdown", "markdown": {"title": title[:40], "text": text}})
+            out.append(("dingtalk", '"errcode":0' in r, r))
+        except Exception as e:  # noqa
+            out.append(("dingtalk", False, repr(e)))
+    return out
+
+
 def sections(path):
     text = open(path, encoding="utf-8").read().strip()
     m = re.search(r"^# (.+)$", text, re.M)

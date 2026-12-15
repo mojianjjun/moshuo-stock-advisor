@@ -85,7 +85,7 @@ def main():
         dp = os.path.join(d, "data.json")
         json.dump(data, open(dp, "w"))
         rc, out, err = run("score.py", dp, "--valuation", os.path.join(d, "none.json"))
-        check("算分可运行且缺数据项标为待补", rc == 0 and "待补" in out and "估值 30% [脚本]" in out, err[-120:])
+        check("算分可运行且缺数据项标为待补", rc == 0 and "待补" in out and "估值 [脚本]" in out, err[-120:])
         sys.path.insert(0, HERE)
         import score
         t, _ = score.long_trend(daily, [])

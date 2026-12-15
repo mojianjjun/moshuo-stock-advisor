@@ -64,6 +64,16 @@ echo "root@<中转主机>" > <dir>/.fetch_via      # 或每次传 --via root@hos
 
 腾讯快照取的是实时值：开盘前等于上一交易日收盘；盘中则是当日实时，不能当「昨日收盘」用。
 
+## 公告源（巨潮资讯）
+
+| 用途 | 调用 | 说明 |
+|---|---|---|
+| 解析 orgId | `GET https://www.cninfo.com.cn/new/data/szse_stock.json` | 返回全部股票的 `code → orgId`；orgId 不能由代码推出（000625 → gssz0000625），缓存到 `<dir>/cninfo_org.json` |
+| 最新公告 | `POST https://www.cninfo.com.cn/new/hisAnnouncement/query`，表单 `pageNum=1&pageSize=15&column=szse&tabName=fulltext&stock=<代码>,<orgId>&isHLtitle=true` | 带 `User-Agent` 与 `Referer: https://www.cninfo.com.cn/`；GET 同一地址返回 500。`announcementTime` 多为当日 0 点，只有日期没有时刻，所以「新公告」靠 `announcementId` 去重。历史查询加 `seDate=YYYY-MM-DD~YYYY-MM-DD`，每页 30 条 |
+| 公告原文 | `http://static.cninfo.com.cn/<adjunctUrl>` | PDF |
+
+2026-12-15 实测：长安近两年 390 条公告可完整拉取；`monitor.py` 交易时段 4 分钟一轮、其余 10 分钟一轮。
+
 ## 时点注意
 
 - 盘前调用时，盘口快照与日K/周K最后一根都是**上一交易日**的数据，可直接作复盘与基准。

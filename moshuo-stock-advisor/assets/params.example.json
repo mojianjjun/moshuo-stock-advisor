@@ -1,0 +1,41 @@
+{
+  "version": "v3",
+  "updated": "2026-12-15",
+  "note": "默认值来自 2026-12-15 对长安近 500 个交易日与 390 条公告的回测（oversold_min_bars=0 表示不加「未破前低」过滤，实测加了更差）；optimize.py 每 10 天按数据复核，通过守卫条件才改写并升小版本号",
+  "short": {
+    "oversold_pct": -3.0,
+    "oversold_min_bars": 0,
+    "stop_pct": 5.0,
+    "take_profit_pct": 8.0,
+    "reward_risk_min": 2.0,
+    "weights": {
+      "消息面": 0.5,
+      "资金面": 0.2,
+      "市场面": 0.15,
+      "情绪面": 0.1,
+      "短期基本面": 0.05
+    },
+    "event_buy_categories": [
+      "业绩",
+      "产销"
+    ],
+    "event_no_buy_categories": [
+      "回购增持",
+      "重组引战股权",
+      "减持解禁"
+    ]
+  },
+  "long": {
+    "weights": {
+      "估值": 0.35,
+      "基本面趋势": 0.35,
+      "催化与风险": 0.2,
+      "资金与股东行为": 0.1
+    },
+    "trend_dimension": "off"
+  },
+  "alert": {
+    "price_pct": 3.0,
+    "price_pct_major": 5.0
+  }
+}
